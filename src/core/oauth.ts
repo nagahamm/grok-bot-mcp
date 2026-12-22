@@ -589,15 +589,22 @@ export async function sha256Hex(value: string): Promise<string> {
 
 // Pages
 
-const PAGE_HEADERS = {
-  'content-type': 'text/html; charset=utf-8',
-  'cache-control': 'no-store',
-  'x-content-type-options': 'nosniff',
-  'x-frame-options': 'DENY',
-  'referrer-policy': 'no-referrer',
-  'content-security-policy':
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-};
+/**
+ * Browsers apply CSP form-action to the redirect that follows a form post, so the approve page
+ * must also allow the origin of the client's registered redirect URI. With only 'self', the
+ * 302 back to the client (for example https://claude.ai/api/mcp/auth_callback) is blocked.
+ */
+function pageHeaders(redirectOrigin?: string): Record<string, string> {
+  const formAction = redirectOrigin ? `'self' ${redirectOrigin}` : "'self'";
+  return {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'x-frame-options': 'DENY',
+    'referrer-policy': 'no-referrer',
+    'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; form-action ${formAction}; frame-ancestors 'none'; base-uri 'none'`,
+  };
+}
 
 function approvePage(params: AuthorizeParams, client: ClientRecord, message: string | undefined, status: number): Response {
   const redirectHost = new URL(params.redirectUri).host;
@@ -631,12 +638,13 @@ function approvePage(params: AuthorizeParams, client: ClientRecord, message: str
         <button type="submit" name="action" value="deny" formnovalidate class="secondary">Deny</button>
       </div>
     </form>`;
-  return new Response(page('Allow access', body), { status, headers: PAGE_HEADERS });
+  const redirectOrigin = new URL(params.redirectUri).origin;
+  return new Response(page('Allow access', body), { status, headers: pageHeaders(redirectOrigin) });
 }
 
 function errorPage(message: string, status: number): Response {
   const body = `<h1>Cannot continue</h1><p>${escapeHtml(message)}</p>`;
-  return new Response(page('Cannot continue', body), { status, headers: PAGE_HEADERS });
+  return new Response(page('Cannot continue', body), { status, headers: pageHeaders() });
 }
 
 function page(title: string, body: string): string {

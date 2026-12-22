@@ -170,6 +170,19 @@ describe('OAuth on', () => {
     expect(html).toContain('claude.ai');
   });
 
+  it('lets the approve form redirect back to the client (CSP form-action)', async () => {
+    const { app } = oauthApp();
+    const client = await registerClient(app);
+    const query = new URLSearchParams(await authorizeParams(client.body.client_id ?? ''));
+    const response = await get(app, `/oauth/authorize?${query}`);
+    const csp = response.headers.get('content-security-policy') ?? '';
+    const formAction = /form-action ([^;]+)/.exec(csp)?.[1] ?? '';
+    expect(formAction.split(' ')).toEqual(["'self'", 'https://claude.ai']);
+
+    const wrong = await approve(app, client.body.client_id ?? '', 'wrong-password');
+    expect(wrong.headers.get('content-security-policy')).toContain("form-action 'self' https://claude.ai;");
+  });
+
   it('refuses a wrong owner password and locks after repeated failures', async () => {
     const { app } = oauthApp();
     const client = await registerClient(app);
