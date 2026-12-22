@@ -7,7 +7,7 @@ compatibility_date = "2026-10-01"
 # Upstash is preferred when those variables exist because reads are consistent.
 [[kv_namespaces]]
 binding = "JOBS"
-id = "00000000000000000000000000000000"
+id = "54a647210bac485a8019a8bbf01acff4"
 
 [vars]
 # Non-secret defaults. Put real values in `wrangler secret` (see README).
