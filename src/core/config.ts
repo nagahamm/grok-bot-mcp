@@ -5,6 +5,7 @@ import {
   DEFAULT_WAIT_SECONDS,
   DEFAULT_WEBHOOK_TIMEOUT_MS,
   MIN_KV_TTL_SECONDS,
+  MIN_OWNER_PASSWORD_CHARS,
 } from './constants';
 import { parseApiKeys } from './auth';
 import type { AppConfig } from './types';
@@ -17,6 +18,7 @@ export function configFromEnv(env: EnvMap): AppConfig {
     webhookKey: clean(env.GROK_BOT_WEBHOOK_KEY),
     replySecret: clean(env.REPLY_SECRET),
     apiKeys: parseApiKeys(env.MCP_API_KEY),
+    oauthOwnerPassword: ownerPassword(env.OAUTH_OWNER_PASSWORD),
     publicBaseUrl: stripTrailingSlash(clean(env.PUBLIC_BASE_URL)),
     waitSeconds: integerEnv(env.WAIT_SECONDS, DEFAULT_WAIT_SECONDS, 0, 300),
     jobTtlSeconds: integerEnv(env.JOB_TTL_SECONDS, DEFAULT_JOB_TTL_SECONDS, MIN_KV_TTL_SECONDS, 7 * 24 * 60 * 60),
@@ -51,6 +53,17 @@ export function readUpstash(env: EnvMap): UpstashCredentials | null {
   }
 
   return null;
+}
+
+function ownerPassword(raw: string | undefined): string | undefined {
+  const value = clean(raw);
+  if (value === undefined) return undefined;
+  if (value.length < MIN_OWNER_PASSWORD_CHARS) {
+    throw new Error(
+      `OAUTH_OWNER_PASSWORD must be at least ${MIN_OWNER_PASSWORD_CHARS} characters. Leave it unset to keep OAuth off.`,
+    );
+  }
+  return value;
 }
 
 function clean(value: string | undefined): string | undefined {

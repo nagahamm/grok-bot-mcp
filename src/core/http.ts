@@ -6,10 +6,11 @@ export function json(body: unknown, status = 200, extra?: Record<string, string>
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-export function unauthorized(): Response {
-  return json({ error: 'unauthorized' }, 401, {
-    'www-authenticate': 'Bearer realm="grok-bot-mcp"',
-  });
+export function unauthorized(resourceMetadataUrl?: string): Response {
+  const challenge = resourceMetadataUrl
+    ? `Bearer realm="grok-bot-mcp", resource_metadata="${resourceMetadataUrl}"`
+    : 'Bearer realm="grok-bot-mcp"';
+  return json({ error: 'unauthorized' }, 401, { 'www-authenticate': challenge });
 }
 
 export function withNoStore(response: Response): Response {

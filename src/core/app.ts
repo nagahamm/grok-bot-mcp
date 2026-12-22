@@ -1,6 +1,7 @@
 import { json, withNoStore } from './http';
 import { SERVER_NAME } from './constants';
 import { createMcp } from './mcp';
+import { handleOAuth, oauthEnabled } from './oauth';
 import { handleMcpAuth, handleReply } from './reply';
 import type { AppDeps } from './types';
 
@@ -17,13 +18,16 @@ export function createApp(deps: AppDeps): App {
       const path = normalizePath(request);
       deps.log?.('http', { method: request.method, path });
 
+      const oauth = await handleOAuth(request, path, deps);
+      if (oauth) return oauth;
+
       switch (path) {
         case '/api/mcp':
           return serveMcp(request, deps, mcp);
         case '/api/reply':
           return handleReply(request, deps);
         case '/':
-          return serveRoot(request);
+          return serveRoot(request, deps);
         default:
           return json({ error: 'not_found' }, 404);
       }
@@ -49,13 +53,14 @@ async function serveMcp(
   return withNoStore(response);
 }
 
-function serveRoot(request: Request): Response {
+function serveRoot(request: Request, deps: AppDeps): Response {
   if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405);
   return json({
     name: SERVER_NAME,
     ok: true,
     mcp: '/api/mcp',
     reply: '/api/reply',
+    ...(oauthEnabled(deps) ? { oauth: true } : {}),
   });
 }
 

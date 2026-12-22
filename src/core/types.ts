@@ -1,3 +1,5 @@
+import type { ValueStore } from './kv-value';
+
 export type JobStatus = 'pending' | 'done' | 'error';
 
 export interface JobRecord {
@@ -26,6 +28,8 @@ export interface AppConfig {
   webhookKey: string | undefined;
   replySecret: string | undefined;
   apiKeys: NamedKey[];
+  /** OAuth is on only when this is set. */
+  oauthOwnerPassword: string | undefined;
   publicBaseUrl: string | undefined;
   waitSeconds: number;
   jobTtlSeconds: number;
@@ -41,6 +45,8 @@ export type LogFn = (event: string, fields: LogFields) => void;
 export interface AppDeps {
   config: AppConfig;
   store: JobStore;
+  /** Needed only when OAuth is on (OAUTH_OWNER_PASSWORD is set). */
+  values?: ValueStore;
   fetchImpl?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;

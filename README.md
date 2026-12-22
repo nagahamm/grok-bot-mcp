@@ -63,6 +63,7 @@ The message body is not stored. The store keeps `job_id`, caller name, status, a
 ## Security
 
 - `/api/mcp` requires `Authorization: Bearer <MCP_API_KEY>`. `MCP_API_KEY` is a comma-separated list of `name:secret` pairs so each caller can have its own key. The name is sent to the bot as `caller`. The secret is not.
+- When `OAUTH_OWNER_PASSWORD` is set, `/api/mcp` also accepts OAuth access tokens, for clients such as claude.ai custom connectors that cannot send a fixed header. The approve page asks for that owner password, so only the owner can let a client in. See [Connect from claude.ai (OAuth)](#connect-from-claudeai-oauth). It is off by default.
 - `/api/reply` requires `Authorization: Bearer <REPLY_SECRET>`. The compare is constant-time (SHA-256, then a fixed-length compare).
 - `message` is capped at 16 KB of UTF-8. Replies and errors are capped at 64 KB. Jobs expire after 24 hours.
 - The webhook call uses an 8 second timeout, one try, and does not follow redirects, so the webhook key is not forwarded to another host.
@@ -79,6 +80,7 @@ Copy `.env.example` to `.env` for local development. Do not commit `.env`.
 | `GROK_BOT_WEBHOOK_KEY` | yes | Routine sender key. Sent as `Authorization: Bearer` and `X-Automation-Key`. |
 | `REPLY_SECRET` | yes | Bearer token the bot sends to `/api/reply`. Different from the webhook key and the MCP keys. |
 | `MCP_API_KEY` | yes | Comma-separated `name:secret` keys. Example: `claude:aaa,cursor:bbb`. A secret may contain colons; a name may not. An entry with no colon is named `key-1`, `key-2`, and so on. |
+| `OAUTH_OWNER_PASSWORD` | no | Turns OAuth on. The password you type on the approve page. At least 16 characters. Leave unset to keep OAuth off. |
 | `PUBLIC_BASE_URL` | yes | Public origin of this deployment, no path and no trailing slash. `reply_url` is `${PUBLIC_BASE_URL}/api/reply`. |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | yes on Vercel | Upstash Redis REST. Strongly consistent, so the wait loop can see the callback. |
 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | alias | Accepted instead of the `UPSTASH_REDIS_REST_*` names (Vercel KV). |
@@ -199,6 +201,48 @@ Claude Code (`.mcp.json`):
 Or from a shell: `claude mcp add --transport http grok-bot https://YOUR_DEPLOYMENT/api/mcp --header "Authorization: Bearer YOUR_MCP_API_KEY"`.
 
 Clients should send `Accept: application/json, text/event-stream` and `Content-Type: application/json`. Current clients do that themselves.
+
+## Connect from claude.ai (OAuth)
+
+claude.ai custom connectors (and other clients that only take a URL) cannot send `Authorization: Bearer <MCP_API_KEY>`. They use OAuth instead. This server has a small built-in OAuth 2.1 authorization server for that. It needs no extra package and no extra store: clients, codes, and tokens go in the same store as jobs (Workers KV `JOBS`, or Upstash).
+
+It is off until you set `OAUTH_OWNER_PASSWORD`. With it unset, the OAuth paths answer 404 and nothing else changes. The `MCP_API_KEY` bearer keeps working either way, so Claude Code and Cursor need no change.
+
+### Turn it on (Cloudflare Workers)
+
+```bash
+# A long random password. Save it in your password manager; you type it on the approve page.
+openssl rand -base64 24
+npx wrangler secret put OAUTH_OWNER_PASSWORD
+npx wrangler deploy
+```
+
+`PUBLIC_BASE_URL` must be the public origin, because the discovery documents and the token audience use it.
+
+On Vercel, set `OAUTH_OWNER_PASSWORD` in the project environment variables and redeploy. `next.config.ts` rewrites `/.well-known/*` to the app, and `/oauth/*` has its own route.
+
+### Add the connector in claude.ai
+
+1. Open the custom connector settings and add a connector.
+2. URL: `${PUBLIC_BASE_URL}/api/mcp`. Leave the OAuth client id and secret empty; the client registers itself.
+3. Connect. A page from this server opens and asks for the owner password. Type it and press Approve.
+
+### How it works
+
+| Path | Purpose |
+| --- | --- |
+| `GET /.well-known/oauth-protected-resource/api/mcp` | Protected resource metadata (RFC 9728). A 401 from `/api/mcp` points here in `WWW-Authenticate: ... resource_metadata="..."`. |
+| `GET /.well-known/oauth-authorization-server` | Authorization server metadata (RFC 8414). |
+| `POST /oauth/register` | Dynamic client registration (RFC 7591). `redirect_uris` must be https, or http on localhost. |
+| `GET /oauth/authorize` | The approve page. Shows the app name and where you return to, and asks for the owner password. |
+| `POST /oauth/token` | Authorization code with PKCE (S256 only), and refresh tokens. |
+
+- Access tokens last 1 hour. Refresh tokens last 30 days and are replaced on every use. Codes last 5 minutes and work once.
+- Codes, tokens, and client secrets are stored only as SHA-256 hashes.
+- After 10 wrong passwords in 15 minutes the approve page stops accepting tries until the window ends.
+- The approve page refuses form posts from other sites, cannot be framed, and does not redirect to a return address the client did not register.
+- Changing `OAUTH_OWNER_PASSWORD` stops approvals with the old password, but clients already approved keep working. To cut them off, delete the `oauth:at:` and `oauth:rt:` keys from the store (in Workers KV, `JOBS` with the prefix `oauth:`).
+- An OAuth client is sent to the bot as `caller` `oauth-<first 12 characters of its client id>`. `get_reply` only returns jobs created by the same caller.
 
 ## Routine prompt
 

@@ -30,6 +30,7 @@ function appFor(env: WorkerEnv): App {
   const app = createApp({
     config: runtime.config,
     store: runtime.selection.store,
+    values: runtime.selection.values,
     log: runtime.log,
   });
   cached = { fingerprint, app };

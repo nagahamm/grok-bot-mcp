@@ -47,36 +47,46 @@ export class UpstashJobStore implements JobStore {
     return `${this.keyPrefix}${jobId}`;
   }
 
-  private async command(args: string[]): Promise<unknown> {
-    let response: Response;
-    try {
-      response = await this.fetchImpl(this.url, {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${this.token}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify(args),
-        redirect: 'manual',
-      });
-    } catch {
-      throw new Error('job store request failed');
-    }
-    if (response.status < 200 || response.status >= 300) {
-      await response.body?.cancel().catch(() => undefined);
-      throw new Error('job store request failed');
-    }
-    let payload: unknown;
-    try {
-      payload = await response.json();
-    } catch {
-      throw new Error('job store returned invalid json');
-    }
-    if (!payload || typeof payload !== 'object' || !('result' in payload)) {
-      throw new Error('job store returned an unexpected response');
-    }
-    const body = payload as { result?: unknown; error?: unknown };
-    if (body.error) throw new Error('job store command failed');
-    return body.result ?? null;
+  private command(args: string[]): Promise<unknown> {
+    return upstashCommand(this.url, this.token, this.fetchImpl, args);
   }
+}
+
+/** Sends one command to the Upstash Redis REST API and returns its `result`. */
+export async function upstashCommand(
+  url: string,
+  token: string,
+  fetchImpl: typeof fetch,
+  args: string[],
+): Promise<unknown> {
+  let response: Response;
+  try {
+    response = await fetchImpl(url, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(args),
+      redirect: 'manual',
+    });
+  } catch {
+    throw new Error('job store request failed');
+  }
+  if (response.status < 200 || response.status >= 300) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error('job store request failed');
+  }
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error('job store returned invalid json');
+  }
+  if (!payload || typeof payload !== 'object' || !('result' in payload)) {
+    throw new Error('job store returned an unexpected response');
+  }
+  const body = payload as { result?: unknown; error?: unknown };
+  if (body.error) throw new Error('job store command failed');
+  return body.result ?? null;
 }
