@@ -1,7 +1,7 @@
 # Grok bot 振り分け対応表 (2026-12-22 本人の決め)
 
-Grok bot は用途ごとに分け、送る内容で宛先を決める。対応表の正本は
-oh-git-my-playbook の `practices/Grok-botの振り分け.md` (SNSオペレーター
+Grok bot は用途ごとに分け、送る内容で宛先を決める。対応表は
+oh-git-my-playbook の `states.json` の `grok_bot_routing` (SNSオペレーター
 だけの話ではないため)。このファイルはその写しと、宛先切り替えの段取り。
 SNSオペレーターの分を Grok bot へ送らない。振り分けの
 基準は 2026-12-22 に Grok 自身にも質問して案を出し、本人の決めと合わせて
@@ -73,7 +73,7 @@ CEO bot を優先する (下書き本文と判断は CEO、送信後の記録や
 - どれにも当たらないものは Grok bot が受け皿。
 - 送り先の迷いや誤送が続く分類は基準を直す。ほとんど使わない bot は統合する。
 
-対応表の正本は oh-git-my-playbook の `practices/Grok-botの振り分け.md`。
+対応表は oh-git-my-playbook の `states.json` の `grok_bot_routing`。
 ダッシュボードの仕事を渡さない境界の正本は sns-operator リポジトリ
 `docs/作業のルール.md` の WR-350。
 
