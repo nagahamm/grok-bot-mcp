@@ -2,6 +2,7 @@ import { matchApiKey, readBearer, timingSafeEqual } from './auth';
 import { MAX_REPLY_BODY_BYTES } from './constants';
 import { json, unauthorized } from './http';
 import { parseReplyBody } from './jobs';
+import { baseUrlFor, callerForAccessToken, oauthEnabled, resourceMetadataUrl } from './oauth';
 import type { AppDeps, JobRecord } from './types';
 
 export async function handleReply(request: Request, deps: AppDeps): Promise<Response> {
@@ -59,11 +60,23 @@ export async function handleReply(request: Request, deps: AppDeps): Promise<Resp
   }
 }
 
+/**
+ * MCP callers authenticate with one of the MCP_API_KEY secrets (Claude Code, Cursor),
+ * or, when OAuth is on, with an access token from /oauth/token (claude.ai connectors).
+ */
 export async function handleMcpAuth(request: Request, deps: AppDeps): Promise<string | Response> {
-  if (deps.config.apiKeys.length === 0) return unauthorized();
+  const oauth = oauthEnabled(deps);
+  const deny = () => unauthorized(oauth ? resourceMetadataUrl(baseUrlFor(request, deps)) : undefined);
+  if (deps.config.apiKeys.length === 0 && !oauth) return deny();
   const token = readBearer(request.headers.get('authorization'));
-  if (!token) return unauthorized();
-  const caller = await matchApiKey(token, deps.config.apiKeys);
-  if (!caller) return unauthorized();
-  return caller;
+  if (!token) return deny();
+  if (deps.config.apiKeys.length > 0) {
+    const caller = await matchApiKey(token, deps.config.apiKeys);
+    if (caller) return caller;
+  }
+  if (oauth) {
+    const caller = await callerForAccessToken(token, deps);
+    if (caller) return caller;
+  }
+  return deny();
 }

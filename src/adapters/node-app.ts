@@ -11,7 +11,7 @@ export function getNodeApp(): App {
     );
   }
   const runtime = loadRuntime(process.env);
-  app = createApp({ config: runtime.config, store: runtime.selection.store, log: runtime.log });
+  app = createApp({ config: runtime.config, store: runtime.selection.store, values: runtime.selection.values, log: runtime.log });
   return app;
 }
 

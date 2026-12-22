@@ -4,6 +4,7 @@ const MODERN_PROTOCOL_VERSION = '2026-07-28';
 import { createApp, type App } from '../src/core/app';
 import { configFromEnv, type EnvMap } from '../src/core/config';
 import { createLogger } from '../src/core/log';
+import { MemoryValueStore } from '../src/core/kv-value';
 import { MemoryJobStore } from '../src/core/memory-store';
 import type { AppConfig, AppDeps, LogFn } from '../src/core/types';
 
@@ -16,6 +17,7 @@ export const WEBHOOK_URL = 'https://bot.example/webhook';
 export interface TestApp {
   app: App;
   store: MemoryJobStore;
+  values: MemoryValueStore;
   logs: string[];
   log: LogFn;
   config: AppConfig;
@@ -31,6 +33,7 @@ export function testApp(options?: {
 }): TestApp {
   const now = options?.now ?? (() => Date.now());
   const store = new MemoryJobStore(now);
+  const values = new MemoryValueStore(now);
   const logs: string[] = [];
   const log = createLogger((line) => {
     logs.push(line);
@@ -50,12 +53,13 @@ export function testApp(options?: {
   const deps: AppDeps = {
     config,
     store,
+    values,
     fetchImpl: options?.fetchImpl,
     now,
     sleep: options?.sleep,
     log,
   };
-  return { app: createApp(deps), store, logs, log, config, deps };
+  return { app: createApp(deps), store, values, logs, log, config, deps };
 }
 
 export async function postJson(
