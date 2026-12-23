@@ -16,7 +16,7 @@ export function configFromEnv(env: EnvMap): AppConfig {
     bots: {
       'grok-bot': botConfig(env, 'GROK_BOT', 'REPLY_SECRET'),
       'my-engineer': botConfig(env, 'MY_ENGINEER'),
-      'sns-dashboard': botConfig(env, 'SNS_DASHBOARD'),
+      'operator-dashboard': botConfig(env, 'OPERATOR_DASHBOARD'),
       'knct-ceo': botConfig(env, 'KNCT_CEO'),
     },
     apiKeys: parseApiKeys(env.MCP_API_KEY),

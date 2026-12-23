@@ -66,7 +66,7 @@ The message body is not stored. The store keeps `job_id`, caller name, destinati
 | --- | --- | --- |
 | `grok-bot` | Grok bot (default) | Active |
 | `my-engineer` | My Engineer | Not yet provisioned |
-| `sns-dashboard` | SNS dashboard | Not yet provisioned |
+| `operator-dashboard` | SNSオペレーター ダッシュボード | Not yet provisioned |
 | `knct-ceo` | KNCT CEO agent | Not yet provisioned |
 
 The other three need the owner to create their routines, register secrets, deploy, and verify a round trip. Missing configuration returns an error without sending to another bot.
@@ -90,7 +90,7 @@ Copy `.env.example` to `.env` for local development. Do not commit `.env`.
 | `GROK_BOT_WEBHOOK_KEY` | yes | Routine sender key. Sent as `Authorization: Bearer` and `X-Automation-Key`. |
 | `REPLY_SECRET` | yes | Bearer token the bot sends to `/api/reply`. Different from the webhook key and the MCP keys. |
 | `MY_ENGINEER_WEBHOOK_URL` / `MY_ENGINEER_WEBHOOK_KEY` / `MY_ENGINEER_REPLY_SECRET` | for my-engineer | Destination routine URL, sender key, and unique reply secret. |
-| `SNS_DASHBOARD_WEBHOOK_URL` / `SNS_DASHBOARD_WEBHOOK_KEY` / `SNS_DASHBOARD_REPLY_SECRET` | for sns-dashboard | Destination routine URL, sender key, and unique reply secret. |
+| `OPERATOR_DASHBOARD_WEBHOOK_URL` / `OPERATOR_DASHBOARD_WEBHOOK_KEY` / `OPERATOR_DASHBOARD_REPLY_SECRET` | for operator-dashboard | Destination routine URL, sender key, and unique reply secret. |
 | `KNCT_CEO_WEBHOOK_URL` / `KNCT_CEO_WEBHOOK_KEY` / `KNCT_CEO_REPLY_SECRET` | for knct-ceo | Destination routine URL, sender key, and unique reply secret. |
 | `MCP_API_KEY` | yes | Comma-separated `name:secret` keys. Example: `claude:aaa,cursor:bbb`. A secret may contain colons; a name may not. An entry with no colon is named `key-1`, `key-2`, and so on. |
 | `PUBLIC_BASE_URL` | yes | Public origin of this deployment, no path and no trailing slash. `reply_url` is `${PUBLIC_BASE_URL}/api/reply`. |
