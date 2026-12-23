@@ -1,6 +1,7 @@
+import { duplicateReplySecrets, replySecretEnvName } from './config';
 import { MAX_REPLY_BYTES, MAX_THREAD_ID_CHARS } from './constants';
 import { isJobId, utf8ByteLength } from './http';
-import type { AppDeps, JobRecord, JobStatus } from './types';
+import type { AppDeps, Bot, JobRecord, JobStatus } from './types';
 import { postWebhook, type WebhookResult } from './webhook';
 
 export interface PublicJob {
@@ -16,7 +17,7 @@ export type AskOutcome =
 
 export async function askBot(
   deps: AppDeps,
-  input: { message: string; threadId?: string; caller: string },
+  input: { message: string; threadId?: string; caller: string; bot?: Bot },
 ): Promise<AskOutcome> {
   const bytes = utf8ByteLength(input.message);
   if (bytes > deps.config.maxMessageBytes) {
@@ -32,17 +33,22 @@ export async function askBot(
     return { kind: 'tool_error', message: `thread_id must be at most ${MAX_THREAD_ID_CHARS} characters` };
   }
 
-  const missing = missingAskConfig(deps);
+  const bot = input.bot ?? 'grok-bot';
+  const destination = deps.config.bots[bot];
+  const missing = missingAskConfig(deps, bot);
   if (missing) return { kind: 'tool_error', message: missing };
+
+  const duplicates = duplicateReplySecrets(deps.config);
+  if (duplicates.length) return { kind: 'tool_error', message: `server has duplicate reply secrets: ${duplicates.map((name) => replySecretEnvName(deps.config, name)).join(', ')}` };
 
   const replyUrl = replyUrlFor(deps.config.publicBaseUrl);
   if (!replyUrl.ok) return { kind: 'tool_error', message: replyUrl.message };
-  const webhookUrlError = validateHttpUrl(deps.config.webhookUrl, 'GROK_BOT_WEBHOOK_URL');
+  const webhookUrlError = validateHttpUrl(destination.webhookUrl, `${destination.envPrefix}_WEBHOOK_URL`);
   if (webhookUrlError) return { kind: 'tool_error', message: webhookUrlError };
 
   const now = deps.now ?? Date.now;
   const jobId = crypto.randomUUID();
-  const record: JobRecord = { status: 'pending', caller: input.caller, createdAt: now() };
+  const record: JobRecord = { status: 'pending', caller: input.caller, createdAt: now(), bot };
   const created = await deps.store.create(jobId, record, deps.config.jobTtlSeconds);
   if (!created) return { kind: 'tool_error', message: 'could not store the job' };
 
@@ -50,8 +56,8 @@ export async function askBot(
 
   const webhook = await postWebhook(
     deps.fetchImpl ?? fetch,
-    deps.config.webhookUrl as string,
-    deps.config.webhookKey as string,
+    destination.webhookUrl as string,
+    destination.webhookKey as string,
     {
       job_id: jobId,
       thread_id: input.threadId ?? null,
@@ -65,11 +71,11 @@ export async function askBot(
   if (!webhook.ok) {
     await deps.store.complete(
       jobId,
-      { ...record, status: 'error', error: webhookFailure(webhook) },
+      { ...record, status: 'error', error: webhookFailure(webhook, bot) },
       deps.config.jobTtlSeconds,
     );
     deps.log?.('webhook_failed', { job_id: jobId, status: webhook.status ?? 0 });
-    return { kind: 'tool_error', message: webhookFailure(webhook) };
+    return { kind: 'tool_error', message: webhookFailure(webhook, bot) };
   }
 
   return { kind: 'result', job: await waitForJob(deps, jobId, input.caller) };
@@ -107,12 +113,15 @@ export function parseReplyBody(value: unknown): ReplyUpdate | ReplyBodyError {
   return { jobId: body.job_id, error: body.error };
 }
 
-function missingAskConfig(deps: AppDeps): string | null {
-  if (!deps.config.webhookUrl) return 'server is missing GROK_BOT_WEBHOOK_URL';
-  if (!deps.config.webhookKey) return 'server is missing GROK_BOT_WEBHOOK_KEY';
-  if (!deps.config.replySecret) return 'server is missing REPLY_SECRET';
-  if (!deps.config.publicBaseUrl) return 'server is missing PUBLIC_BASE_URL';
-  return null;
+function missingAskConfig(deps: AppDeps, bot: Bot): string | null {
+  const config = deps.config.bots[bot];
+  const missing = [
+    !config.webhookUrl && `${config.envPrefix}_WEBHOOK_URL`,
+    !config.webhookKey && `${config.envPrefix}_WEBHOOK_KEY`,
+    !config.replySecret && (bot === 'grok-bot' ? 'REPLY_SECRET' : `${config.envPrefix}_REPLY_SECRET`),
+    !deps.config.publicBaseUrl && 'PUBLIC_BASE_URL',
+  ].filter(Boolean);
+  return missing.length ? `server is missing ${missing.join(', ')}` : null;
 }
 
 function validateHttpUrl(value: string | undefined, name: string): string | null {
@@ -132,10 +141,10 @@ function replyUrlFor(base: string | undefined): { ok: true; url: string } | { ok
   return { ok: true, url: `${base}/api/reply` };
 }
 
-function webhookFailure(result: Extract<WebhookResult, { ok: false }>): string {
-  if (result.reason === 'timeout') return 'the Grok Bot webhook timed out after one attempt';
-  if (result.reason === 'network') return 'the Grok Bot webhook request failed after one attempt';
-  return `the Grok Bot webhook returned HTTP ${result.status ?? 0} after one attempt`;
+function webhookFailure(result: Extract<WebhookResult, { ok: false }>, bot: Bot): string {
+  if (result.reason === 'timeout') return `the ${bot} webhook timed out after one attempt`;
+  if (result.reason === 'network') return `the ${bot} webhook request failed after one attempt`;
+  return `the ${bot} webhook returned HTTP ${result.status ?? 0} after one attempt`;
 }
 
 async function waitForJob(deps: AppDeps, jobId: string, caller: string): Promise<PublicJob> {
