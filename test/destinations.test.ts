@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseJobRecord } from '../src/core/job-record';
 import { callTool, postJson, REPLY_SECRET, testApp, toolText, WEBHOOK_KEY, WEBHOOK_URL } from './helpers';
 
@@ -34,6 +34,33 @@ describe('destination routing', () => {
     expect(await store.get(jobId)).toMatchObject({ status: 'done', bot, reply: 'correct' });
   });
 
+
+  it('rejects another destination credential even for completed jobs and hides missing jobs', async () => {
+    const { app, store } = testApp({ env });
+    const jobId = '00000000-0000-4000-8000-000000000002';
+    await store.create(jobId, { status: 'done', caller: 'claude', createdAt: Date.now(), bot: 'my-engineer' }, 60);
+    expect((await postJson(app, '/api/reply', { job_id: jobId, reply: 'wrong' }, { authorization: `Bearer ${REPLY_SECRET}` })).status).toBe(401);
+    expect((await postJson(app, '/api/reply', { job_id: '00000000-0000-4000-8000-000000000003', reply: 'missing' }, { authorization: 'Bearer engineer-reply' })).status).toBe(401);
+  });
+
+  it('rejects duplicate reply secrets without creating a job or revealing values', async () => {
+    const { app, store } = testApp({ env: { ...env, MY_ENGINEER_REPLY_SECRET: REPLY_SECRET } });
+    const create = vi.spyOn(store, 'create');
+    const result = await callTool(app, 'ask_bot', { message: 'hello', bot: 'my-engineer' });
+    expect(toolText(result.rpc)).toBe('server has duplicate reply secrets: REPLY_SECRET, MY_ENGINEER_REPLY_SECRET');
+    expect(create).not.toHaveBeenCalled();
+    const jobId = '00000000-0000-4000-8000-000000000004';
+    await store.create(jobId, { status: 'pending', caller: 'claude', createdAt: Date.now(), bot: 'my-engineer' }, 60);
+    expect((await postJson(app, '/api/reply', { job_id: jobId, reply: 'bad' }, { authorization: `Bearer ${REPLY_SECRET}` })).status).toBe(401);
+    expect((await store.get(jobId))?.status).toBe('pending');
+  });
+
+  it('names the destination in webhook failures', async () => {
+    const { app } = testApp({ env, fetchImpl: async () => new Response('', { status: 503 }) });
+    const result = await callTool(app, 'ask_bot', { message: 'hello', bot: 'my-engineer' });
+    expect(toolText(result.rpc)).toBe('the my-engineer webhook returned HTTP 503 after one attempt');
+  });
+
   it('defaults to grok-bot', async () => {
     let url = '';
     const { app, store } = testApp({ config: { waitSeconds: 0 }, fetchImpl: async (input) => { url = String(input); return new Response('ok'); } });
@@ -44,8 +71,10 @@ describe('destination routing', () => {
 
   it('reports only missing names and never falls back', async () => {
     let calls = 0;
-    const { app } = testApp({ env: { MY_ENGINEER_WEBHOOK_URL: 'https://engineer.example/hook' }, fetchImpl: async () => { calls++; return new Response('ok'); } });
+    const { app, store } = testApp({ env: { MY_ENGINEER_WEBHOOK_URL: 'https://engineer.example/hook' }, fetchImpl: async () => { calls++; return new Response('ok'); } });
+    const create = vi.spyOn(store, 'create');
     const result = await callTool(app, 'ask_bot', { message: 'hello', bot: 'my-engineer' });
+    expect(create).not.toHaveBeenCalled();
     expect(result.rpc.result?.isError).toBe(true);
     expect(toolText(result.rpc)).toBe('server is missing MY_ENGINEER_WEBHOOK_KEY, MY_ENGINEER_REPLY_SECRET');
     expect(calls).toBe(0);

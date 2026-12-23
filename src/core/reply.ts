@@ -1,4 +1,5 @@
 import { matchApiKey, readBearer, timingSafeEqual } from './auth';
+import { duplicateReplySecrets } from './config';
 import { MAX_REPLY_BODY_BYTES } from './constants';
 import { json, unauthorized } from './http';
 import { parseReplyBody } from './jobs';
@@ -36,7 +37,9 @@ export async function handleReply(request: Request, deps: AppDeps): Promise<Resp
 
   const existing = await deps.store.get(update.jobId);
   if (!existing) return unauthorized();
-  const secret = deps.config.bots[existing.bot ?? 'grok-bot'].replySecret;
+  const bot = existing.bot ?? 'grok-bot';
+  if (duplicateReplySecrets(deps.config).includes(bot)) return unauthorized();
+  const secret = deps.config.bots[bot].replySecret;
   if (!secret || !(await timingSafeEqual(token, secret))) return unauthorized();
 
   const next: JobRecord = {

@@ -1,3 +1,4 @@
+import { duplicateReplySecrets, replySecretEnvName } from './config';
 import { MAX_REPLY_BYTES, MAX_THREAD_ID_CHARS } from './constants';
 import { isJobId, utf8ByteLength } from './http';
 import type { AppDeps, Bot, JobRecord, JobStatus } from './types';
@@ -37,6 +38,9 @@ export async function askBot(
   const missing = missingAskConfig(deps, bot);
   if (missing) return { kind: 'tool_error', message: missing };
 
+  const duplicates = duplicateReplySecrets(deps.config);
+  if (duplicates.length) return { kind: 'tool_error', message: `server has duplicate reply secrets: ${duplicates.map((name) => replySecretEnvName(deps.config, name)).join(', ')}` };
+
   const replyUrl = replyUrlFor(deps.config.publicBaseUrl);
   if (!replyUrl.ok) return { kind: 'tool_error', message: replyUrl.message };
   const webhookUrlError = validateHttpUrl(destination.webhookUrl, `${destination.envPrefix}_WEBHOOK_URL`);
@@ -67,11 +71,11 @@ export async function askBot(
   if (!webhook.ok) {
     await deps.store.complete(
       jobId,
-      { ...record, status: 'error', error: webhookFailure(webhook) },
+      { ...record, status: 'error', error: webhookFailure(webhook, bot) },
       deps.config.jobTtlSeconds,
     );
     deps.log?.('webhook_failed', { job_id: jobId, status: webhook.status ?? 0 });
-    return { kind: 'tool_error', message: webhookFailure(webhook) };
+    return { kind: 'tool_error', message: webhookFailure(webhook, bot) };
   }
 
   return { kind: 'result', job: await waitForJob(deps, jobId, input.caller) };
@@ -137,10 +141,10 @@ function replyUrlFor(base: string | undefined): { ok: true; url: string } | { ok
   return { ok: true, url: `${base}/api/reply` };
 }
 
-function webhookFailure(result: Extract<WebhookResult, { ok: false }>): string {
-  if (result.reason === 'timeout') return 'the Grok Bot webhook timed out after one attempt';
-  if (result.reason === 'network') return 'the Grok Bot webhook request failed after one attempt';
-  return `the Grok Bot webhook returned HTTP ${result.status ?? 0} after one attempt`;
+function webhookFailure(result: Extract<WebhookResult, { ok: false }>, bot: Bot): string {
+  if (result.reason === 'timeout') return `the ${bot} webhook timed out after one attempt`;
+  if (result.reason === 'network') return `the ${bot} webhook request failed after one attempt`;
+  return `the ${bot} webhook returned HTTP ${result.status ?? 0} after one attempt`;
 }
 
 async function waitForJob(deps: AppDeps, jobId: string, caller: string): Promise<PublicJob> {

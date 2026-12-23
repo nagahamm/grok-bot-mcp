@@ -7,7 +7,7 @@ import {
   MIN_KV_TTL_SECONDS,
 } from './constants';
 import { parseApiKeys } from './auth';
-import type { AppConfig } from './types';
+import { BOTS, type AppConfig, type Bot } from './types';
 
 export type EnvMap = Record<string, string | undefined>;
 
@@ -78,4 +78,15 @@ function integerEnv(raw: string | undefined, fallback: number, min: number, max:
   const parsed = Number(raw);
   if (!Number.isInteger(parsed)) return fallback;
   return Math.min(max, Math.max(min, parsed));
+}
+
+export function duplicateReplySecrets(config: AppConfig): Bot[] {
+  return BOTS.filter((bot) => {
+    const secret = config.bots[bot].replySecret;
+    return secret !== undefined && BOTS.some((other) => other !== bot && config.bots[other].replySecret === secret);
+  });
+}
+
+export function replySecretEnvName(config: AppConfig, bot: Bot): string {
+  return bot === 'grok-bot' ? 'REPLY_SECRET' : `${config.bots[bot].envPrefix}_REPLY_SECRET`;
 }
