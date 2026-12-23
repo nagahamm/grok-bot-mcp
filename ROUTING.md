@@ -57,7 +57,7 @@ KNCT CEOエージェントを優先する (下書き本文と判断は CEO、送
 | xxちゃんに叱られたい、oh-my-money、パスワードマネージャー、oh-git-my-playbook (アプリ開発) | My Engineer | このサーバー (`bot: "my-engineer"`) | 名前は確定済み。経路の整備までは保留 |
 | film-editing (映画・動画編集) | Film Director | 対象外 | 未整備 |
 | Dラボ | Dラボ | 対象外 | 未整備 |
-| SNSオペレーターの実務・記録・数字・画面の相談 | SNSオペレーター ダッシュボード | このサーバーの宛先切り替え (`bot: "sns-dashboard"`) | 未整備 (下記。整備までは保留し、Grok bot へ送らない) |
+| SNSオペレーターの実務・記録・数字・画面の相談 | SNSオペレーター ダッシュボード | このサーバーの宛先切り替え (`bot: "operator-dashboard"`) | 未整備 (下記。整備までは保留し、Grok bot へ送らない) |
 | 指示・状態の共有 (見える形) | SNSオペレーター ダッシュボード | 同上 | 同上。作業そのものは渡さない (WR-350) |
 | SNSオペレーターのサイドチャットで出た話 | 基本は SNSオペレーター ダッシュボード | 同上 | 話題が違えば内容で切り替える |
 | 汎用の相談・調べもの | Grok bot | このサーバー (`ask_bot`、既定の宛先) | 稼働中 (2026-12-22 疎通確認済み) |
@@ -98,9 +98,9 @@ KNCT CEOエージェントを優先する (下書き本文と判断は CEO、送
 ## 宛先切り替えと整備の段取り
 
 `ask_bot` の `bot` は `grok-bot` (省略時)、`my-engineer`、
-`sns-dashboard`、`knct-ceo`。宛先別に webhook URL、送信鍵、返信鍵を使う。
+`operator-dashboard`、`knct-ceo`。宛先別に webhook URL、送信鍵、返信鍵を使う。
 Grok bot は `GROK_BOT_WEBHOOK_URL` / `GROK_BOT_WEBHOOK_KEY` /
-`REPLY_SECRET`、他はそれぞれ `MY_ENGINEER`、`SNS_DASHBOARD`、
+`REPLY_SECRET`、他はそれぞれ `MY_ENGINEER`、`OPERATOR_DASHBOARD`、
 `KNCT_CEO` に `_WEBHOOK_URL` / `_WEBHOOK_KEY` / `_REPLY_SECRET` を付ける。
 返信は job の宛先の返信鍵だけで認証し、旧 job は Grok bot と扱う。
 未設定時は不足する環境変数名を返し、別の bot へ送らない。

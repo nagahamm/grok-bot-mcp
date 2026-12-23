@@ -1,4 +1,4 @@
-export const BOTS = ['grok-bot', 'my-engineer', 'sns-dashboard', 'knct-ceo'] as const;
+export const BOTS = ['grok-bot', 'my-engineer', 'operator-dashboard', 'knct-ceo'] as const;
 export type Bot = (typeof BOTS)[number];
 export interface BotConfig { webhookUrl?: string; webhookKey?: string; replySecret?: string; envPrefix: string; }
 

@@ -5,7 +5,7 @@ import { callTool, postJson, REPLY_SECRET, testApp, toolText, WEBHOOK_KEY, WEBHO
 const destinations = [
   ['grok-bot', 'GROK_BOT', WEBHOOK_URL, WEBHOOK_KEY, REPLY_SECRET],
   ['my-engineer', 'MY_ENGINEER', 'https://engineer.example/hook', 'engineer-key', 'engineer-reply'],
-  ['sns-dashboard', 'SNS_DASHBOARD', 'https://sns.example/hook', 'sns-key', 'sns-reply'],
+  ['operator-dashboard', 'OPERATOR_DASHBOARD', 'https://sns.example/hook', 'sns-key', 'sns-reply'],
   ['knct-ceo', 'KNCT_CEO', 'https://ceo.example/hook', 'ceo-key', 'ceo-reply'],
 ] as const;
 const env = Object.fromEntries(destinations.slice(1).flatMap(([, prefix, url, key, secret]) => [
@@ -81,13 +81,13 @@ describe('destination routing', () => {
   });
 
   it('names the destination variable for an invalid URL', async () => {
-    const { app } = testApp({ env: { ...env, SNS_DASHBOARD_WEBHOOK_URL: 'invalid' } });
-    const result = await callTool(app, 'ask_bot', { message: 'hello', bot: 'sns-dashboard' });
-    expect(toolText(result.rpc)).toBe('SNS_DASHBOARD_WEBHOOK_URL must be an http(s) URL');
+    const { app } = testApp({ env: { ...env, OPERATOR_DASHBOARD_WEBHOOK_URL: 'invalid' } });
+    const result = await callTool(app, 'ask_bot', { message: 'hello', bot: 'operator-dashboard' });
+    expect(toolText(result.rpc)).toBe('OPERATOR_DASHBOARD_WEBHOOK_URL must be an http(s) URL');
   });
 
   it('preserves a destination when deserializing stored jobs', () => {
-    const record = { status: 'done', caller: 'claude', createdAt: 1, bot: 'sns-dashboard', reply: 'ok' };
+    const record = { status: 'done', caller: 'claude', createdAt: 1, bot: 'operator-dashboard', reply: 'ok' };
     expect(parseJobRecord(JSON.stringify(record))).toEqual(record);
     expect(parseJobRecord(JSON.stringify({ ...record, bot: 'unknown' }))).toBeNull();
   });
