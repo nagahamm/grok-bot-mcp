@@ -13,9 +13,12 @@ export type EnvMap = Record<string, string | undefined>;
 
 export function configFromEnv(env: EnvMap): AppConfig {
   return {
-    webhookUrl: clean(env.GROK_BOT_WEBHOOK_URL),
-    webhookKey: clean(env.GROK_BOT_WEBHOOK_KEY),
-    replySecret: clean(env.REPLY_SECRET),
+    bots: {
+      'grok-bot': botConfig(env, 'GROK_BOT', 'REPLY_SECRET'),
+      'my-engineer': botConfig(env, 'MY_ENGINEER'),
+      'sns-dashboard': botConfig(env, 'SNS_DASHBOARD'),
+      'knct-ceo': botConfig(env, 'KNCT_CEO'),
+    },
     apiKeys: parseApiKeys(env.MCP_API_KEY),
     publicBaseUrl: stripTrailingSlash(clean(env.PUBLIC_BASE_URL)),
     waitSeconds: integerEnv(env.WAIT_SECONDS, DEFAULT_WAIT_SECONDS, 0, 300),
@@ -24,6 +27,11 @@ export function configFromEnv(env: EnvMap): AppConfig {
     webhookTimeoutMs: integerEnv(env.WEBHOOK_TIMEOUT_MS, DEFAULT_WEBHOOK_TIMEOUT_MS, 1000, 30_000),
     pollIntervalMs: DEFAULT_POLL_INTERVAL_MS,
   };
+}
+
+function botConfig(env: EnvMap, envPrefix: string, replyName = `${envPrefix}_REPLY_SECRET`) {
+  return { envPrefix, webhookUrl: clean(env[`${envPrefix}_WEBHOOK_URL`]),
+    webhookKey: clean(env[`${envPrefix}_WEBHOOK_KEY`]), replySecret: clean(env[replyName]) };
 }
 
 export interface UpstashCredentials {

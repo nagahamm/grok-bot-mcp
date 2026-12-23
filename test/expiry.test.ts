@@ -28,6 +28,6 @@ describe('job expiry', () => {
         body: JSON.stringify({ job_id: jobId, reply: 'too late' }),
       }),
     );
-    expect(late.status).toBe(404);
+    expect(late.status).toBe(401);
   });
 });

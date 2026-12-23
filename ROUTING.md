@@ -53,10 +53,10 @@ KNCT CEOエージェントを優先する (下書き本文と判断は CEO、送
 
 | 内容の分類 | 宛先 bot | 経路 | 状態 |
 | --- | --- | --- | --- |
-| DM下書き、営業、CEO判断 | KNCT CEOエージェント | このサーバーの宛先切り替え (未実装) | 名前は確定済み。経路の整備までは保留 |
-| xxちゃんに叱られたい、oh-my-money、パスワードマネージャー、oh-git-my-playbook (アプリ開発) | My Engineer | 同上 | 名前は確定済み。経路の整備までは保留 |
-| film-editing (映画・動画編集) | Film Director | 同上 | 同上 |
-| Dラボ | Dラボ | 同上 | 同上 |
+| DM下書き、営業、CEO判断 | KNCT CEOエージェント | このサーバー (`bot: "knct-ceo"`) | 名前は確定済み。経路の整備までは保留 |
+| xxちゃんに叱られたい、oh-my-money、パスワードマネージャー、oh-git-my-playbook (アプリ開発) | My Engineer | このサーバー (`bot: "my-engineer"`) | 名前は確定済み。経路の整備までは保留 |
+| film-editing (映画・動画編集) | Film Director | 対象外 | 未整備 |
+| Dラボ | Dラボ | 対象外 | 未整備 |
 | SNSオペレーターの実務・記録・数字・画面の相談 | SNSオペレーター ダッシュボード | このサーバーの宛先切り替え (`bot: "sns-dashboard"`) | 未整備 (下記。整備までは保留し、Grok bot へ送らない) |
 | 指示・状態の共有 (見える形) | SNSオペレーター ダッシュボード | 同上 | 同上。作業そのものは渡さない (WR-350) |
 | SNSオペレーターのサイドチャットで出た話 | 基本は SNSオペレーター ダッシュボード | 同上 | 話題が違えば内容で切り替える |
@@ -95,17 +95,16 @@ KNCT CEOエージェントを優先する (下書き本文と判断は CEO、送
   経路があるが、再送失敗が残っている。このサーバーからの質問・返信の
   経路 (webhook ルーチン) はまだ無い。
 
-## 宛先切り替えを効かせる段取り
+## 宛先切り替えと整備の段取り
 
-1. 本人の作業: 「SNSオペレーター ダッシュボード」bot に、Grok bot と
-   同じ形の webhook ルーチンを作る (プロンプトは README「Routine prompt」、
-   `REPLY_SECRET` は bot に生成させる)。表示された webhook URL と送信鍵と
-   REPLY_SECRET を、チャットに貼らず受け渡しフォームで渡す。
-2. 実装 (Codex) → QA (Claude Code): `ask_bot` に任意の引数
-   `bot: "gateway" | "sns-dashboard"` (既定 `gateway`) を足し、
-   `sns-dashboard` のときは secret `GROK_BOT_WEBHOOK_URL_SNS` /
-   `GROK_BOT_WEBHOOK_KEY_SNS` へ送る。返信の受け口 `/api/reply` は共通で、
-   bot ごとに `REPLY_SECRET` を分ける場合は受け口側で両方を受け付ける。
-   宛先が未設定のときに黙って gateway へ送らず、エラーを返すこと。
-3. secret 登録とデプロイのあと、`bot: "sns-dashboard"` で1往復確認する。
-4. 整備が終わるまでの間、SNSオペレーターの分は Grok bot へ送らず保留する。
+`ask_bot` の `bot` は `grok-bot` (省略時)、`my-engineer`、
+`sns-dashboard`、`knct-ceo`。宛先別に webhook URL、送信鍵、返信鍵を使う。
+Grok bot は `GROK_BOT_WEBHOOK_URL` / `GROK_BOT_WEBHOOK_KEY` /
+`REPLY_SECRET`、他はそれぞれ `MY_ENGINEER`、`SNS_DASHBOARD`、
+`KNCT_CEO` に `_WEBHOOK_URL` / `_WEBHOOK_KEY` / `_REPLY_SECRET` を付ける。
+返信は job の宛先の返信鍵だけで認証し、旧 job は Grok bot と扱う。
+未設定時は不足する環境変数名を返し、別の bot へ送らない。
+
+宛先選択は実装済み。Grok bot のみ稼働中で、他の3宛先は未整備。
+本人が各 bot にルーチンを発行し、secret を登録してデプロイした後、
+宛先ごとに1往復確認する。それまでは対象の相談を保留する。

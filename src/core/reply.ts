@@ -2,15 +2,18 @@ import { matchApiKey, readBearer, timingSafeEqual } from './auth';
 import { MAX_REPLY_BODY_BYTES } from './constants';
 import { json, unauthorized } from './http';
 import { parseReplyBody } from './jobs';
-import type { AppDeps, JobRecord } from './types';
+import { BOTS, type AppDeps, type JobRecord } from './types';
 
 export async function handleReply(request: Request, deps: AppDeps): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
-  const secret = deps.config.replySecret;
-  if (!secret) return unauthorized();
-
   const token = readBearer(request.headers.get('authorization'));
-  if (!token || !(await timingSafeEqual(token, secret))) return unauthorized();
+  if (!token) return unauthorized();
+  // Reject unknown credentials before processing a body, as before.
+  const matches = await Promise.all(BOTS.map(async (bot) => {
+    const secret = deps.config.bots[bot].replySecret;
+    return secret ? timingSafeEqual(token, secret) : false;
+  }));
+  if (!matches.some(Boolean)) return unauthorized();
 
   const contentType = request.headers.get('content-type');
   if (!contentType || !contentType.toLowerCase().startsWith('application/json')) {
@@ -32,12 +35,15 @@ export async function handleReply(request: Request, deps: AppDeps): Promise<Resp
   if (update === 'oversized') return json({ error: 'payload_too_large' }, 413);
 
   const existing = await deps.store.get(update.jobId);
-  if (!existing) return json({ error: 'not_found' }, 404);
+  if (!existing) return unauthorized();
+  const secret = deps.config.bots[existing.bot ?? 'grok-bot'].replySecret;
+  if (!secret || !(await timingSafeEqual(token, secret))) return unauthorized();
 
   const next: JobRecord = {
     status: update.error !== undefined ? 'error' : 'done',
     caller: existing.caller,
     createdAt: existing.createdAt,
+    bot: existing.bot,
   };
   if (update.reply !== undefined) next.reply = update.reply;
   if (update.error !== undefined) next.error = update.error;

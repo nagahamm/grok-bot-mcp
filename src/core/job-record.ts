@@ -1,4 +1,4 @@
-import type { JobRecord, JobStatus } from './types';
+import { BOTS, type JobRecord, type JobStatus } from './types';
 
 export function parseJobRecord(raw: string): JobRecord | null {
   let value: unknown;
@@ -12,6 +12,7 @@ export function parseJobRecord(raw: string): JobRecord | null {
   if (!isStatus(record.status) || typeof record.caller !== 'string' || typeof record.createdAt !== 'number') {
     return null;
   }
+  if (record.bot !== undefined && !BOTS.includes(record.bot)) return null;
   if (record.reply !== undefined && typeof record.reply !== 'string') return null;
   if (record.error !== undefined && typeof record.error !== 'string') return null;
   const parsed: JobRecord = {
@@ -19,6 +20,7 @@ export function parseJobRecord(raw: string): JobRecord | null {
     caller: record.caller,
     createdAt: record.createdAt,
   };
+  if (record.bot !== undefined) parsed.bot = record.bot;
   if (record.reply !== undefined) parsed.reply = record.reply;
   if (record.error !== undefined) parsed.error = record.error;
   return parsed;
